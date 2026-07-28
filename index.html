@@ -123,6 +123,7 @@
     margin-top:14px;padding-top:14px;border-top:1px solid var(--rule);
   }
   .t-due .k{font-size:10.5px;text-transform:uppercase;letter-spacing:0.07em;font-weight:500;}
+  .t-due .ccy{color:var(--muted);margin-left:4px;}
   .t-due .v{font-size:26px;font-weight:500;letter-spacing:-0.025em;}
 
   .page-foot{
@@ -370,7 +371,7 @@
           <div class="t-row"><span class="k">Subtotal</span><span id="pvSub">$0.00</span></div>
           <div class="t-row" id="pvDiscRow" style="display:none;"><span class="k">Discount</span><span id="pvDisc"></span></div>
           <div class="t-row" id="pvTaxRow" style="display:none;"><span class="k" id="pvTaxLabel">Tax</span><span id="pvTax"></span></div>
-          <div class="t-due"><span class="k">Total due</span><span class="v" id="pvTotal">$0.00</span></div>
+          <div class="t-due"><span class="k">Total due <span class="ccy" id="pvCcy">USD</span></span><span class="v" id="pvTotal">$0.00</span></div>
         </div>
 
         <div class="page-foot" id="pvFoot">
@@ -411,6 +412,7 @@
             </select></div>
           </div>
           <div class="f"><input id="project" placeholder="Project (optional) · e.g. SS26 Campaign"></div>
+          <div class="f"><select id="currency"></select></div>
         </div></div></div>
       </div>
 
@@ -459,12 +461,11 @@
         <div class="ed"><div class="ed-in"><div class="ed-pad">
           <div id="itemRows"></div>
           <button class="add-item" onclick="addItem()">+ Add item</button>
-          <div class="hint">Usage rights, deposits, or rush fees can be their own line — e.g. “Usage · digital, North America, 12 months”.</div>
           <div class="r2" style="margin-top:12px;">
             <div class="f"><input id="taxPct" type="number" min="0" step="0.1" placeholder="Tax %"></div>
             <div class="f"><input id="discount" type="number" min="0" step="1" placeholder="Discount $"></div>
           </div>
-          <div class="hint">Pure services are generally not sales-taxed in California — leave tax empty if that’s you.</div>
+          <div class="hint">Leave empty if your services aren’t taxed.</div>
         </div></div></div>
       </div>
 
@@ -510,7 +511,53 @@
 <script>
   let items = [{desc:"",qty:1,rate:""}];
   const $ = id => document.getElementById(id);
-  const fmt = new Intl.NumberFormat("en-US",{style:"currency",currency:"USD"});
+  /* currency: code -> [label, locale for number formatting] */
+  const CURRENCIES = [
+    ["USD","USD $ · US Dollar","en-US"],
+    ["EUR","EUR € · Euro","de-DE"],
+    ["GBP","GBP £ · British Pound","en-GB"],
+    ["CAD","CAD $ · Canadian Dollar","en-CA"],
+    ["AUD","AUD $ · Australian Dollar","en-AU"],
+    ["SGD","SGD $ · Singapore Dollar","en-SG"],
+    ["IDR","IDR Rp · Indonesian Rupiah","id-ID"],
+    ["PHP","PHP ₱ · Philippine Peso","en-PH"],
+    ["THB","THB ฿ · Thai Baht","th-TH"],
+    ["MYR","MYR RM · Malaysian Ringgit","ms-MY"],
+    ["VND","VND ₫ · Vietnamese Dong","vi-VN"],
+    ["JPY","JPY ¥ · Japanese Yen","ja-JP"],
+    ["KRW","KRW ₩ · Korean Won","ko-KR"],
+    ["CNY","CNY ¥ · Chinese Yuan","zh-CN"],
+    ["HKD","HKD $ · Hong Kong Dollar","zh-HK"],
+    ["INR","INR ₹ · Indian Rupee","en-IN"],
+    ["AED","AED د.إ · UAE Dirham","ar-AE"],
+    ["BRL","BRL R$ · Brazilian Real","pt-BR"],
+    ["MXN","MXN $ · Mexican Peso","es-MX"]
+  ];
+  /* region -> currency, for first-visit auto-detect */
+  const REGION_CCY = {
+    US:"USD",SG:"SGD",ID:"IDR",PH:"PHP",TH:"THB",MY:"MYR",VN:"VND",JP:"JPY",
+    KR:"KRW",CN:"CNY",HK:"HKD",TW:"USD",IN:"INR",AE:"AED",QA:"AED",SA:"AED",
+    BR:"BRL",MX:"MXN",GB:"GBP",CA:"CAD",AU:"AUD",NZ:"AUD",
+    DE:"EUR",FR:"EUR",NL:"EUR",ES:"EUR",IT:"EUR",BE:"EUR",PT:"EUR",IE:"EUR",
+    AT:"EUR",FI:"EUR",GR:"EUR",HR:"EUR",SK:"EUR",SI:"EUR",LT:"EUR",LV:"EUR",
+    EE:"EUR",LU:"EUR",CY:"EUR",MT:"EUR"
+  };
+  function detectCurrency(){
+    try{
+      const loc = (navigator.language||"en-US");
+      const region = (loc.split("-")[1]||"").toUpperCase();
+      if(region && REGION_CCY[region]) return REGION_CCY[region];
+    }catch(e){}
+    return "USD";
+  }
+  let ccy = "USD";
+  let fmt = new Intl.NumberFormat("en-US",{style:"currency",currency:"USD"});
+  function setCurrency(code){
+    const row = CURRENCIES.find(c=>c[0]===code) || CURRENCIES[0];
+    ccy = row[0];
+    /* locale carries the right separators, symbol position, and decimal count */
+    fmt = new Intl.NumberFormat(row[2],{style:"currency",currency:row[0]});
+  }
   const esc = s => String(s).replace(/&/g,"&amp;").replace(/"/g,"&quot;").replace(/</g,"&lt;");
 
   /* ---------- expand / collapse ---------- */
@@ -532,7 +579,7 @@
                oninput="items[${i}].desc=this.value;render()">
         <input class="qty" type="number" min="0" step="0.5" placeholder="1" value="${it.qty}"
                oninput="items[${i}].qty=this.value;render()">
-        <input class="rate" type="number" min="0" step="1" placeholder="Rate" value="${it.rate}"
+        <input class="rate" type="number" min="0" step="any" placeholder="Rate" value="${it.rate}"
                oninput="items[${i}].rate=this.value;render()">
         <button class="item-remove" onclick="removeItem(${i})">×</button>`;
       wrap.appendChild(row);
@@ -687,6 +734,7 @@
     if(taxPct>0){ $("pvTaxLabel").textContent="Tax ("+taxPct+"%)"; $("pvTax").textContent=fmt.format(tax); }
     const total = taxable+tax;
     $("pvTotal").textContent = fmt.format(total);
+    $("pvCcy").textContent = ccy;
 
     const payV = $("payment").value.trim(), noteV = $("notes").value.trim();
     $("pvFoot").style.display = (payV || noteV) ? "flex" : "none";
@@ -860,8 +908,27 @@
   document.querySelectorAll(".panel input, .panel textarea, .panel select")
     .forEach(el=>el.addEventListener("input", render));
   $("terms").addEventListener("change", render);
+  /* currency select: build options, restore or auto-detect */
+  const selCcy = $("currency");
+  CURRENCIES.forEach(c=>{
+    const o = document.createElement("option");
+    o.value = c[0]; o.textContent = c[1];
+    selCcy.appendChild(o);
+  });
+  selCcy.addEventListener("change", ()=>{
+    setCurrency(selCcy.value);
+    try{ localStorage.setItem("invoice.ccy.v1", selCcy.value); }catch(e){}
+    render();
+  });
+
   $("issueDate").value = new Date().toISOString().slice(0,10);
   loadMe();
+  let savedCcy = null;
+  try{ savedCcy = localStorage.getItem("invoice.ccy.v1"); }catch(e){}
+  const startCcy = (savedCcy && CURRENCIES.some(c=>c[0]===savedCcy)) ? savedCcy : detectCurrency();
+  selCcy.value = startCcy;
+  setCurrency(startCcy);
+
   renderItemRows();
   render();
   scalePage();
