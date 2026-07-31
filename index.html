@@ -219,20 +219,30 @@
   .paste:focus-within{border-color:var(--ink);background:#fff;}
   .paste-hint{font-size:10px;color:var(--muted);padding:0 11px 8px;line-height:1.4;}
 
+  /* zone divider inside a card */
+
   .item-row{display:flex;gap:6px;margin-bottom:6px;}
   .item-row .desc{flex:1;}
   .item-row .qty{width:50px;flex:none;}
   .item-row .rate{width:80px;flex:none;}
-  .item-remove{flex:none;width:24px;border:none;background:none;color:var(--faint);font-size:15px;cursor:pointer;}
-  .item-remove:hover{color:var(--ink);}
-  .add-item{
-    font-size:12px;color:var(--ink);background:none;
-    border:1px dashed var(--faint);border-radius:9px;
-    padding:8px 12px;cursor:pointer;width:100%;margin-top:2px;
-    transition:border-color .2s;
+  /* × is its own column, styled like the inputs so the row ends on the
+     same right edge as every other row in the card */
+  .item-remove{
+    flex:none;width:32px;align-self:stretch;
+    background:var(--input);border:1px solid transparent;border-radius:9px;
+    color:var(--faint);font-size:14px;line-height:1;cursor:pointer;padding:0;
+    transition:color .18s,background .18s;
   }
-  .add-item:hover{border-color:var(--ink);}
+  .item-remove:hover{color:var(--ink);background:#e8e8e4;}
+  .add-item{
+    font-size:11.5px;color:var(--muted);background:none;
+    border:1px dashed #dcdcd7;border-radius:9px;
+    padding:7px 12px;cursor:pointer;width:100%;margin-top:2px;
+    transition:border-color .2s,color .2s;
+  }
+  .add-item:hover{border-color:var(--muted);color:var(--ink);}
   .hint{font-size:10px;color:var(--muted);line-height:1.5;margin-top:6px;}
+
   .linkbtn{background:none;border:none;padding:0;font-size:10px;color:var(--muted);
     text-decoration:underline;cursor:pointer;}
   .linkbtn:hover{color:var(--ink);}
@@ -412,7 +422,6 @@
             </select></div>
           </div>
           <div class="f"><input id="project" placeholder="Project (optional) · e.g. SS26 Campaign"></div>
-          <div class="f"><select id="currency"></select></div>
         </div></div></div>
       </div>
 
@@ -459,11 +468,12 @@
           <span class="rk">Items</span><span class="rv" id="rv-items">None</span><span class="plus">+</span>
         </button>
         <div class="ed"><div class="ed-in"><div class="ed-pad">
+          <div class="f"><select id="currency"></select></div>
           <div id="itemRows"></div>
-          <button class="add-item" onclick="addItem()">+ Add item</button>
-          <div class="r2" style="margin-top:12px;">
+          <div><button class="add-item" onclick="addItem()">+ Add item</button></div>
+          <div class="r2" style="margin-top:14px;">
             <div class="f"><input id="taxPct" type="number" min="0" step="0.1" placeholder="Tax %"></div>
-            <div class="f"><input id="discount" type="number" min="0" step="1" placeholder="Discount $"></div>
+            <div class="f"><input id="discount" type="number" min="0" step="any" placeholder="Discount"></div>
           </div>
           <div class="hint">Leave empty if your services aren’t taxed.</div>
         </div></div></div>
@@ -513,26 +523,27 @@
   const $ = id => document.getElementById(id);
   /* currency: code -> [label, locale for number formatting] */
   const CURRENCIES = [
-    ["USD","USD $ · US Dollar","en-US"],
-    ["EUR","EUR € · Euro","de-DE"],
-    ["GBP","GBP £ · British Pound","en-GB"],
-    ["CAD","CAD $ · Canadian Dollar","en-CA"],
-    ["AUD","AUD $ · Australian Dollar","en-AU"],
-    ["SGD","SGD $ · Singapore Dollar","en-SG"],
-    ["IDR","IDR Rp · Indonesian Rupiah","id-ID"],
-    ["PHP","PHP ₱ · Philippine Peso","en-PH"],
-    ["THB","THB ฿ · Thai Baht","th-TH"],
-    ["MYR","MYR RM · Malaysian Ringgit","ms-MY"],
-    ["VND","VND ₫ · Vietnamese Dong","vi-VN"],
-    ["JPY","JPY ¥ · Japanese Yen","ja-JP"],
-    ["KRW","KRW ₩ · Korean Won","ko-KR"],
-    ["CNY","CNY ¥ · Chinese Yuan","zh-CN"],
-    ["HKD","HKD $ · Hong Kong Dollar","zh-HK"],
-    ["INR","INR ₹ · Indian Rupee","en-IN"],
-    ["AED","AED د.إ · UAE Dirham","ar-AE"],
-    ["BRL","BRL R$ · Brazilian Real","pt-BR"],
-    ["MXN","MXN $ · Mexican Peso","es-MX"]
+    ["USD","USD $","en-US"],
+    ["EUR","EUR €","de-DE"],
+    ["GBP","GBP £","en-GB"],
+    ["CAD","CAD $","en-CA"],
+    ["AUD","AUD $","en-AU"],
+    ["SGD","SGD $","en-SG"],
+    ["IDR","IDR Rp","id-ID"],
+    ["PHP","PHP ₱","en-PH"],
+    ["THB","THB ฿","th-TH"],
+    ["MYR","MYR RM","ms-MY"],
+    ["VND","VND ₫","vi-VN"],
+    ["JPY","JPY ¥","ja-JP"],
+    ["KRW","KRW ₩","ko-KR"],
+    ["CNY","CNY ¥","zh-CN"],
+    ["HKD","HKD $","zh-HK"],
+    ["INR","INR ₹","en-IN"],
+    ["AED","AED د.إ","ar-AE"],
+    ["BRL","BRL R$","pt-BR"],
+    ["MXN","MXN $","es-MX"]
   ];
+
   /* region -> currency, for first-visit auto-detect */
   const REGION_CCY = {
     US:"USD",SG:"SGD",ID:"IDR",PH:"PHP",TH:"THB",MY:"MYR",VN:"VND",JP:"JPY",
@@ -557,6 +568,11 @@
     ccy = row[0];
     /* locale carries the right separators, symbol position, and decimal count */
     fmt = new Intl.NumberFormat(row[2],{style:"currency",currency:row[0]});
+    try{
+      const sym = fmt.formatToParts(0).find(p=>p.type==="currency");
+      const d = document.getElementById("discount");
+      if(d && sym) d.placeholder = "Discount " + sym.value;
+    }catch(e){}
   }
   const esc = s => String(s).replace(/&/g,"&amp;").replace(/"/g,"&quot;").replace(/</g,"&lt;");
 
@@ -577,7 +593,7 @@
       row.innerHTML = `
         <input class="desc" placeholder="Description" value="${esc(it.desc)}"
                oninput="items[${i}].desc=this.value;render()">
-        <input class="qty" type="number" min="0" step="0.5" placeholder="1" value="${it.qty}"
+        <input class="qty" type="number" min="0" step="any" placeholder="1" value="${it.qty}"
                oninput="items[${i}].qty=this.value;render()">
         <input class="rate" type="number" min="0" step="any" placeholder="Rate" value="${it.rate}"
                oninput="items[${i}].rate=this.value;render()">
