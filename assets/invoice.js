@@ -931,6 +931,28 @@ function boot(){
     }
     return baselines.get(key)
   }
+  // Safari rounds the box of a single letter to whole pixels, which breaks the kerning.
+  // A span's own width isn't rounded, so place each letter from the widths of the text before it.
+  function letterOffsets(text,style){
+    const box=document.createElement('div'),chars=Array.from(text);
+    box.style.cssText='position:absolute;white-space:pre';
+    for(const key of ['fontFamily','fontSize','fontWeight','fontKerning','fontVariantLigatures','fontVariantNumeric','letterSpacing'])box.style[key]=style[key];
+    const add=value=>{
+      const line=document.createElement('div'),span=document.createElement('span');
+      span.textContent=value;line.append(span);box.append(line);return span
+    };
+    const single=new Map();
+    let before='';
+    const upTo=chars.map(ch=>{
+      if(!single.has(ch))single.set(ch,add(ch));
+      return add(before+=ch)
+    });
+    $('measure').append(box);
+    const width=span=>span.getBoundingClientRect().width;
+    const offsets=upTo.map((span,i)=>width(span)-width(single.get(chars[i])));
+    box.remove();
+    return offsets
+  }
   function pageLayout(sheet){
     const root=sheet.getBoundingClientRect(),runs=[],rules=[];
     if(sheet.scrollHeight>1057||sheet.scrollWidth>817)throw Error('Some text is too long to fit. Try shortening it before exporting.');
@@ -940,6 +962,8 @@ function boot(){
       const node=walk.currentNode,el=node.parentElement;
       if(!node.data.trim()||!el.getClientRects().length)continue;
       const style=getComputedStyle(el),size=parseFloat(style.fontSize);
+      range.selectNodeContents(node);
+      const lines=[...range.getClientRects()]; // whole lines aren't rounded either
       let run=null,index=0;
       for(let ch of node.data){
         range.setStart(node,index);index+=ch.length;range.setEnd(node,index);
@@ -948,13 +972,15 @@ function boot(){
         if(style.textTransform==='uppercase')ch=ch.toUpperCase();
         const top=rect.top-root.top;
         if(!run||Math.abs(run.top-top)>1||rect.left<run.left-1){
-          run={text:'',top,left:rect.left,x:rect.left-root.left,size,color:style.color,
-            medium:Number(style.fontWeight)>=500,y:top+baseline(style),offsets:[]};
+          const line=lines.find(l=>Math.abs(l.top-rect.top)<=1&&Math.abs(l.left-rect.left)<=1)||rect;
+          run={text:'',top,left:rect.left,x:line.left-root.left,size,color:style.color,style,
+            medium:Number(style.fontWeight)>=500,y:top+baseline(style)};
           runs.push(run)
         }
-        run.offsets.push(rect.left-run.left);run.text+=ch;run.width=rect.right-run.left
+        run.text+=ch
       }
     }
+    for(const run of runs)run.offsets=letterOffsets(run.text,run.style);
     for(const el of sheet.querySelectorAll('th,td,.t-due,.page-foot')){
       const rect=el.getBoundingClientRect();if(!rect.width)continue;
       const style=getComputedStyle(el),bottom=el.matches('th,td');
