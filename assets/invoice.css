@@ -361,7 +361,7 @@ html,body,.page-scale{height:auto!important;overflow:visible!important}
  .stage{min-width:0;padding:0;overflow:clip;overscroll-behavior:none}
  .stage.multi{overflow-y:auto;overflow-x:hidden;scrollbar-width:none}
  #pageScale{width:100%;min-width:0}
- .stage .mount{height:var(--paper);display:grid;place-content:center;overflow:clip;overflow-clip-margin:6px;}
+ .stage .mount{height:var(--paper);display:grid;place-content:center;overflow:visible;}
  .stage .paperFrame{transform:scale(var(--fit,1))}
  .stage .paperFrame{border-color:transparent}
  .stage .paperFrame .gl-l,.stage .paperFrame .gl-r{display:none}
@@ -699,3 +699,10 @@ button.x:hover .plus::before,.rowhead:hover .plus::before{background:var(--ink)}
 .page table.items th.qty{width:var(--qty,90px)}
 .page table.items th.rate{width:var(--rate,90px)}
 .page table.items th.amt{width:var(--amt,120px)}
+
+@media screen and (min-width:881px){
+ #library header strong,#library header small{align-self:baseline;translate:none}
+ #library header strong{line-height:34px}
+}
+#doodle{cursor:pointer;pointer-events:all}
+#done .sharePDF{display:block;margin:14px auto 0;padding:10px 22px;background:var(--ink);color:white;border-radius:24px;text-decoration:none}

@@ -110,6 +110,7 @@ for(const type of ['wheel','pointerdown','touchstart'])document.querySelector('.
 function markRow(jump=false){
  const frame=$('frame');
  frame.querySelectorAll('.editing').forEach(r=>r.classList.remove('editing'));
+ if(isMobile())return;
  const id=document.activeElement?.id?.replace(/Pick$/,'');
  if(id)frame.querySelectorAll('.sheet [data-edit~="'+id+'"]').forEach(r=>r.classList.add('editing'));
  if(active<0||!$('g-items').classList.contains('open'))return;
@@ -786,7 +787,7 @@ document.addEventListener('keydown',e=>{
    if($('mPreview').classList.contains('on')){e.preventDefault();$('mClose').focus()}
    return
  }
- const buttons=[...scope.querySelectorAll('button:not(:disabled),a[href]')].filter(el=>el.getClientRects().length);
+ const buttons=[...scope.querySelectorAll('button:not(:disabled),a[href],#doodle')].filter(el=>el.getClientRects().length);
  const first=buttons[0],last=buttons.at(-1);
  if(!scope.contains(document.activeElement)||document.activeElement===(e.shiftKey?first:last)){
    e.preventDefault();(e.shiftKey?last:first)?.focus()
@@ -879,7 +880,7 @@ function boot(){
       mp.style.overflow=mZoom||document.querySelectorAll("#frame .sheet").length>1?"auto":"hidden";
     }
   }
-  window.addEventListener("resize", scalePage);
+  window.addEventListener('resize',()=>{scalePage();markRow()});
 
   /* ---------- mobile preview ---------- */
   let previewTimer;
@@ -894,7 +895,7 @@ function boot(){
       $("mClose").style.display="block";
       scalePage();
       $('mClose').focus({preventScroll:true});markRow();
-      const hit=mp.querySelector('.editing');
+      const hit=$('g-items').classList.contains('open')&&mp.querySelector('.sheet [data-item="'+active+'"]');
       mp.scrollTop=0;
       if(hit&&mp.querySelectorAll('.sheet').length>1)mp.scrollTop=Math.max(0,hit.getBoundingClientRect().top-mp.getBoundingClientRect().top-innerHeight/2);
     }else{
@@ -1070,17 +1071,66 @@ function boot(){
     note.querySelector(':scope>span').textContent=text;
     const btn=note.querySelector('button');btn.textContent=label;btn.onclick=fn
   }
+  for(const id of ['payment','notes']){
+    const field=$(id);
+    field.addEventListener('keydown',e=>{
+      if(e.key!=='Tab'||e.shiftKey||e.ctrlKey||e.metaKey||e.altKey||e.isComposing||field.value.trim())return;
+      e.preventDefault();
+      field.value=id==='payment'?field.placeholder.split('\n').slice(1).join('\n'):field.placeholder.replace(/^e\.g\. /,'');
+      field.dispatchEvent(new Event('input',{bubbles:true}));
+      const start=field.value.indexOf('you@email.com');
+      if(start>=0)field.setSelectionRange(start,start+13);
+    });
+  }
+  const chicken=$('doodle');
+  let strokes=[];
+  chicken.onclick=()=>{
+    if(reduceMotion())return;
+    // Replay only the final two strikes, leaving the lettering in place.
+    for(const a of strokes){a.currentTime=2600;a.play()}
+  };
+  chicken.onkeydown=e=>{
+    if(e.key==='Enter'||e.key===' '){e.preventDefault();if(!e.repeat)chicken.onclick()}
+  };
+  const appleMobile=/iPhone|iPad|iPod/.test(navigator.userAgent)||
+    (navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+  function offerPDF(file,title){
+    const message=$('done').querySelector('.again');
+    const pdf=new File([file],title+'.pdf',{type:'application/pdf'});
+    const data={files:[pdf]};
+    const open=document.createElement('button');
+    open.textContent='Open PDF';
+    open.onclick=()=>{
+      const url=URL.createObjectURL(file);
+      window.open(url,'_blank','noopener');
+      setTimeout(()=>URL.revokeObjectURL(url),120000);
+    };
+    function guide(){
+      message.replaceChildren(open,', then tap ••• → Share → Save to Files.');
+    }
+    guide();
+    if(navigator.share&&navigator.canShare?.(data)){
+      const share=document.createElement('button');
+      share.className='sharePDF';share.textContent='Share PDF';
+      share.onclick=async()=>{
+        try{await navigator.share(data)}
+        catch(err){if(err.name!=='AbortError')guide()}
+      };
+      message.replaceChildren('Choose Save to Files in the share menu, or send your invoice directly.',share);
+    }
+  }
   /* result card, laid over the preview */
   let doneRun=0,boil;
-  async function showDone(save,settled){
+  async function showDone(save,settled,file,title){
     const card=$('done'),run=++doneRun;
-    $('doneAgain').onclick=save;
+    if(appleMobile)offerPDF(file,title);else $('doneAgain').onclick=save;
     // the timeout covers a tab that is hidden before the marks finish
     await Promise.race([settled,new Promise(done=>setTimeout(done,1300))]);
     if(run!==doneRun)return;
     card.hidden=false;clearInterval(boil);
     $('doneClose').focus({preventScroll:true});
     if(reduceMotion())return;
+    strokes=chicken.getAnimations({subtree:true}).filter(a=>a.animationName?.startsWith('gc-'));
     let seed=1; // redraw the line a few times a second, like a hand-drawn loop
     boil=setInterval(()=>{
       if(card.hidden)return clearInterval(boil);
@@ -1133,6 +1183,11 @@ function boot(){
     const missing=[];
     if(!$('fromName').value.trim())missing.push(['your name',()=>openField('fromName')]);
     if(!$('toName').value.trim())missing.push(['a client',()=>openField('toName')]);
+    if(/you@email\.com|Routing 000000000|Acct 0000000000/.test($('payment').value)&&!force){
+      openField('payment');
+      setNote('Replace the sample payment details before exporting.','Export anyway',()=>exportPDF(true));
+      return
+    }
     if(!items.some(hasItem))missing.push(['an item',()=>{if(!$('g-items').classList.contains('open'))toggle('g-items');addItem()}]);
     if(missing.length&&!force){
       missing[0][1]();
@@ -1162,14 +1217,14 @@ function boot(){
         link.href=url;link.download=title+'.pdf';document.body.append(link);link.click();link.remove();
         setTimeout(()=>URL.revokeObjectURL(url),60000)
       };
-      save();
+      if(!appleMobile)save();
       if(!unchanged())return;
       done=true;
-      showDone(save,trim())
+      showDone(save,trim(),file,title)
     }catch(err){console.error(err);if(unchanged())setNote(err.message,'Print',()=>window.print())}
     finally{
       holder.remove();btn.disabled=false;exporting=false;
-      btn.textContent=done?'Exported':'Export PDF';
+      btn.textContent=done&&!appleMobile?'Exported':'Export PDF';
       if(done)labelTimer=setTimeout(()=>{btn.textContent='Export PDF'},1800)
     }
   }
