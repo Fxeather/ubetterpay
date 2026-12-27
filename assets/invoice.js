@@ -953,7 +953,21 @@ function boot(){
     box.remove();
     return offsets
   }
+  // WebKit can report the first glyph after a newline on the previous line.
+  // Keep each explicit line in its own text node in the export clone only.
+  function splitPDFLines(sheet){
+    const walker=document.createTreeWalker(sheet,NodeFilter.SHOW_TEXT),nodes=[];
+    while(walker.nextNode()){
+      const node=walker.currentNode;
+      if(/[\r\n]/.test(node.data)&&/^(pre|pre-line|pre-wrap|break-spaces)$/.test(getComputedStyle(node.parentElement).whiteSpace))nodes.push(node)
+    }
+    for(const node of nodes){
+      const lines=node.data.split(/\r\n?|\n/);
+      node.replaceWith(...lines.flatMap((line,i)=>i?[document.createElement('br'),line]:[line]))
+    }
+  }
   function pageLayout(sheet){
+    splitPDFLines(sheet);
     const root=sheet.getBoundingClientRect(),runs=[],rules=[];
     if(sheet.scrollHeight>1057||sheet.scrollWidth>817)throw Error('Some text is too long to fit. Try shortening it before exporting.');
     const walk=document.createTreeWalker(sheet,NodeFilter.SHOW_TEXT);
@@ -980,7 +994,11 @@ function boot(){
         run.text+=ch
       }
     }
-    for(const run of runs)run.offsets=letterOffsets(run.text,run.style);
+    for(const run of runs){
+      run.offsets=letterOffsets(run.text,run.style);
+      if(run.color==='rgb(20, 20, 20)')run.color='rgb(29, 29, 29)';
+      if(run.color==='rgb(139, 139, 134)')run.color='rgb(143, 143, 138)'
+    }
     for(const el of sheet.querySelectorAll('th,td,.t-due,.page-foot')){
       const rect=el.getBoundingClientRect();if(!rect.width)continue;
       const style=getComputedStyle(el),bottom=el.matches('th,td');
@@ -999,7 +1017,7 @@ function boot(){
     return assetLoads.get(name)
   }
   function loadPDFTools(){
-    return Promise.all(['pdf-lib.min.js','fontkit.umd.min.js'].map(pdfAsset))
+    return Promise.all(['pdf-lib.min.js','fontkit.umd.min.js','bdo-print.js'].map(pdfAsset))
   }
   window.addEventListener('load',()=>{
     const warm=()=>loadPDFTools().catch(()=>{ /* Retry on export. */ });
@@ -1052,8 +1070,8 @@ function boot(){
     const doc=await PDFDocument.create();doc.setTitle(title);
     doc.registerFontkit(window.fontkit);
     const opts={subset:true,features:{liga:false,kern:false}};
-    const normal=await doc.embedFont(invoiceFonts[400],opts);
-    const medium=await doc.embedFont(invoiceFonts[500],opts);
+    const normal=await doc.embedFont(window.invoicePrintFonts[350],opts);
+    const medium=await doc.embedFont(window.invoicePrintFonts[450],opts);
     const western=new Set(normal.getCharacterSet());
     const extra=new Set();
     for(const {runs} of layout)for(const {text} of runs)for(const ch of text)

@@ -56,6 +56,19 @@ async function run() {
     await page.fill('.editingItem .rate', '12345678.99');
     await page.click('#g-to .rowhead');
     await page.fill('#toName', 'Studio North');
+    await page.fill('#toAddr', 'Feather\n91007\nSuite 3');
+    const address = await page.evaluate(() => {
+      const box = document.createElement('div');
+      box.style.cssText = 'position:fixed;left:-3000px;width:816px;visibility:hidden';
+      box.append(document.querySelector('#frame .sheet').cloneNode(true));
+      document.body.append(box);
+      const {runs} = pageLayout(box.firstChild);
+      box.remove();
+      return runs.map(r => r.text);
+    });
+    const first = address.indexOf('91007');
+    assert.ok(first > 0);
+    assert.deepEqual(address.slice(first-1, first+2), ['Feather','91007','Suite 3']);
     const exportFile = async () => {
       const [file] = await Promise.all([page.waitForEvent('download'),page.click('.btn-export')]);
       assert.equal(await file.failure(), null);
