@@ -390,7 +390,6 @@ html,body,.page-scale{height:auto!important;overflow:visible!important}
  #library header{display:flex;justify-content:flex-end;align-items:center;gap:16px;padding:0 32px 12px;font-size:15px}
  #library header button,#options button{border:none;font:inherit;font-size:12px;cursor:pointer;color:inherit;background:none}
  #library header button:first-of-type{background:#191919;color:white;border-radius:20px;padding:7px 15px}
- #library header button:last-child{font-size:21px;padding:0 4px}
  #entries{display:grid;grid-template-columns:repeat(auto-fill,minmax(204px,1fr));align-content:start;grid-auto-rows:max-content;overflow-y:auto;overflow-x:hidden;gap:10px;padding:0 32px 4px;scrollbar-width:thin;overscroll-behavior:contain;touch-action:pan-y pinch-zoom;min-height:0;flex:1}
  #library{display:flex;flex-direction:column}
  .stage #frame{padding-block:var(--edge)}
@@ -398,7 +397,6 @@ html,body,.page-scale{height:auto!important;overflow:visible!important}
  .doc{grid-template-columns:minmax(0,1fr)}
  .doc small{gap:6px}
  .entry .doc b{font-variant-numeric:tabular-nums}
- #library header button:last-child{width:30px;height:30px}
  #library header button:first-of-type{white-space:nowrap}
 
  .entry{position:relative;flex:0 0 228px;border-radius:13px;background:#f4f4f0;overflow:hidden}
@@ -468,7 +466,6 @@ html,body,.page-scale{height:auto!important;overflow:visible!important}
 @media screen{
  body.managing{--shelf:min(var(--contentHeight,288px),46dvh)}
  @media(max-width:880px){body.managing{--shelf:min(var(--contentHeight,460px),54dvh)}}
- #library{background-color:#e1e1dc;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.84' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Cpath fill='%23000' opacity='.23' filter='url(%23n)' d='M0 0h160v160H0z'/%3E%3C/svg%3E")}
  #library header{gap:9px}
  input.datePicker{cursor:pointer;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='15' height='15' viewBox='0 0 16 16' fill='none' stroke='%238b8b86' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='2' y='3' width='12' height='11' rx='2'/%3E%3Cpath d='M2 6h12M5 1v4m6-4v4'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 10px center;padding-right:26px}
  input.datePicker::-webkit-calendar-picker-indicator{display:none}
@@ -507,10 +504,10 @@ html,body,.page-scale{height:auto!important;overflow:visible!important}
 #itemRows:empty{margin:0}
 .itemSlot{position:relative;height:58px;transition:height var(--open) var(--ease),background var(--open);border-top:1px solid #efefeb}
 #itemRows{border-bottom:1px solid #efefeb}#itemRows:empty{border:none}
-.itemSlot.editingItem{height:91px}
+.itemSlot.editingItem{--item-gap:6px;height:calc(89px + var(--item-gap))}
 .itemSlot .summary,.itemSlot .lineEdit{position:absolute;inset:0;transition:opacity var(--press),transform var(--open) var(--ease),visibility var(--press)}
 .panel .itemSlot .summary{padding:6px;border:none}
-.itemSlot .lineEdit{display:grid;grid-template-columns:minmax(0,1fr) 72px 36px 36px;grid-template-rows:36px 36px;inset:8px 0 auto 34px;gap:2px;background:none;margin:0;padding:0}
+.itemSlot .lineEdit{display:grid;grid-template-columns:minmax(0,1fr) 72px 36px 36px;grid-template-rows:36px 36px;inset:8px 0 auto 34px;gap:var(--item-gap,6px);background:none;margin:0;padding:0}
 .itemSlot:not(.editingItem) .lineEdit,.editingItem .summary{transform:translateY(3px);opacity:0;visibility:hidden;pointer-events:none}
 .itemSlot .lineEdit input{height:36px;margin:0;padding:0 10px;font-size:13px;width:100%;background:var(--input);appearance:textfield}
 .itemSlot input::-webkit-inner-spin-button,.itemSlot input::-webkit-outer-spin-button{appearance:none}
@@ -682,11 +679,10 @@ html,body,.page-scale{height:auto!important;overflow:visible!important}
  --i-chev:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='%23000' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2.5 4.3L6 7.8L9.5 4.3'/%3E%3C/svg%3E");
  --i-tick:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='%23000' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2.2 6.4L4.8 9L9.8 3.4'/%3E%3C/svg%3E")}
 button.x{display:grid;place-items:center;width:34px;height:34px;padding:0;border:0;background:none;cursor:pointer}
-#library header button.x{width:34px;height:34px;padding:0;margin-right:-6px}
 button.x:hover .plus::before,.rowhead:hover .plus::before{background:var(--ink)}
 @media screen and (max-width:380px){
- #library header{display:grid;grid-template-columns:1fr auto auto;gap:4px 8px}
- #library header small{grid-area:2/1/3/4;margin:0;translate:none}
+ #library header{display:grid;grid-template-columns:1fr auto;gap:4px 8px}
+ #library header small{grid-area:2/1/3/3;margin:0;translate:none}
 }
 #undoBar:not([hidden]){flex:0 0 100%;width:100%;text-align:center;color:#686864;font-size:12px;padding:6px;overflow-wrap:anywhere}
 #undoBar button{background:none;border:0;color:var(--ink);cursor:pointer;text-decoration:underline;text-underline-offset:3px;font:inherit}
@@ -706,3 +702,9 @@ button.x:hover .plus::before,.rowhead:hover .plus::before{background:var(--ink)}
 }
 #doodle{cursor:pointer;pointer-events:all}
 #done .sharePDF{display:block;margin:14px auto 0;padding:10px 22px;background:var(--ink);color:white;border-radius:24px;text-decoration:none}
+#editorTitle{font-size:clamp(20px,5vw,23px);font-weight:500;letter-spacing:-.65px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#manage{min-height:36px;flex:none;gap:7px}
+#manage svg{transition:transform var(--open) var(--ease)}
+#manage[aria-expanded=true] svg{transform:rotate(180deg)}
+#library{background:linear-gradient(#dfdfda 0 48px,transparent 92px),radial-gradient(circle,#24241e17 .7px,transparent .95px) 0 0/12px 12px,#dfdfda}
+#library header button:first-of-type{min-height:32px}

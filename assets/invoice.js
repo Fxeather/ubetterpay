@@ -345,6 +345,10 @@ $('itemRows').addEventListener('keydown',e=>{
     checkNumber();
     const no = $("invNo").value.trim() || lastNumber || "001";
     $("pvNo").textContent = no;
+    if(items.some(hasItem)||$('toName').value.trim()||$('project').value.trim())numbered=true;
+    const heading=numbered&&$('invNo').value.trim()||'New Invoice';
+    $('editorTitle').textContent=heading;
+    $('editorTitle').title=heading;
 
     const issue = $("issueDate").value;
     $("pvIssue").textContent = dateFmt(issue);
@@ -603,10 +607,14 @@ function prepareArrival(old){
 }
 const fields=[...document.querySelectorAll('.panel input[id],.panel textarea[id],.panel select[id]')];
 const key='ubp.invoice.4';let docs={},defaults;
+let numbered=false;
+$('invNo').addEventListener('input',()=>{
+ if($('invNo').value.trim())numbered=true
+},true);
 function data(){
  const values=Object.fromEntries(fields.map(e=>[e.id,e.value]));
  for(const id of ['discount','taxPct'])if(Number(values[id])<0)values[id]='0';
- return {values,items:structuredClone(items.filter(hasItem)),total:$('pvTotal').textContent,time:Date.now()}}
+ return {numbered,values,items:structuredClone(items.filter(hasItem)),total:$('pvTotal').textContent,time:Date.now()}}
 function saveState(ok){$('status').textContent=ok?'':'Changes couldn’t be saved.'}
 const prefix='ubp.v26.doc.',selected='ubp.v26.selected';
 let base=null,conflict=false;
@@ -679,6 +687,7 @@ function show(d,id=crypto.randomUUID(),keepOpen=false){
  lastNumber=$('invNo').value.trim();
  if(!lastNumber)$('invNo').value=lastNumber=number('');
  const existing=!!docs[id];
+ numbered=d.numbered??existing;
  if(!items.length){
    items.push({desc:'',qty:1,rate:''});active=0;
    if(!$('g-items').classList.contains('open'))toggle('g-items')
@@ -765,13 +774,14 @@ window.addEventListener('resize',sizeShelf);
 function manageDocs(open=$('library').inert){
  clearTimeout(closeNew);if(!open)creating=false;$('options').hidden=true;
  document.body.classList.toggle('managing',open);
- if(open){historyList();$('entries').scrollTop=0;$('entries').querySelector('.current')?.scrollIntoView({block:'nearest'})}
+ if(open){document.querySelector('.panel-scroll').scrollTop=0;historyList();$('entries').scrollTop=0;$('entries').querySelector('.current')?.scrollIntoView({block:'nearest'})}
  const wasOpen=!$('library').inert;
  $('library').inert=!open;
  if(open)$('library').querySelector('header button').focus({preventScroll:true});
  else if(wasOpen)$('manage').focus({preventScroll:true});
  if(open&&arrival&&!arrival.play)arrival.cancel();
  if(!open&&arrival?.play){const play=arrival.play;arrival.play=null;play()}
+ $('manage').querySelector('span').textContent=open?'Close':'All invoices';
  $('manage').setAttribute('aria-expanded',String(open))
 }
 document.addEventListener('keydown',e=>{
@@ -788,8 +798,9 @@ document.addEventListener('keydown',e=>{
    return
  }
  const buttons=[...scope.querySelectorAll('button:not(:disabled),a[href],#doodle')].filter(el=>el.getClientRects().length);
+ if(scope===$('library'))buttons.push($('manage'));
  const first=buttons[0],last=buttons.at(-1);
- if(!scope.contains(document.activeElement)||document.activeElement===(e.shiftKey?first:last)){
+ if(!buttons.includes(document.activeElement)||document.activeElement===(e.shiftKey?first:last)){
    e.preventDefault();(e.shiftKey?last:first)?.focus()
  }
 });
