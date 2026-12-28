@@ -505,12 +505,21 @@ function updatePages(){
   if(!table)startTable();
   table.tBodies[0].append(row);
   if(full()){
-   row.remove();if(!table.rows[1])table.remove();
-   next();startTable();table.tBodies[0].append(row);
+   // Split an oversized first item in place instead of leaving a header-only page.
+   if(table.rows.length>2||row.offsetHeight<160){
+    row.remove();if(!table.rows[1])table.remove();
+    next();startTable();table.tBodies[0].append(row)
+   }
    if(full()){
     const parts=Array.from(row.cells[0].textContent);
     let a=0,b=parts.length;
     while(a+1<b){let mid=(a+b)>>1;row.cells[0].textContent=parts.slice(0,mid).join('');if(full())b=mid;else a=mid}
+    if(!a){
+     row.cells[0].textContent=parts.join('');
+     row.remove();table.remove();next();startTable();table.tBodies[0].append(row)
+    }
+    const space=parts.lastIndexOf(' ',a-1);
+    if(space>a*.85)a=space+1;
     if(a){row.cells[0].textContent=parts.slice(0,a).join('');const more=copy(row);more.cells[0].textContent=parts.slice(a).join('');for(let j=1;j<4;j++)more.cells[j].textContent='';rows.unshift(more)}
    }
   }
@@ -522,28 +531,59 @@ function updatePages(){
   block(totals)
  }
  if($('pvFoot').style.display!=='none'){
-  let foot=copy($('pvFoot'));foot.style.paddingBottom='0';foot.style.marginBottom='0';foot.style.minHeight='60px';
+  const foot=copy($('pvFoot'));
   page.append(foot);
+  // Limit pasted runs of empty paragraphs only when they would force pagination.
+  if(full())for(const body of foot.querySelectorAll('.body')){
+   body.textContent=body.textContent.replace(/\n(?:[ \t]*\n){2,}/g,'\n\n')
+  }
+  // Keep the same column grid as From / Bill to, even with tighter vertical spacing.
   if(full()){
-   foot.remove();
-   const last=table?.rows.length>2?table.rows[table.rows.length-1]:null;
-   const prev=page,old=table;
-   next();
-   if(last){startTable();table.tBodies[0].append(last)}
-   page.append(totals,foot);
+   const first=m.children.length===1;
+   if(first)page.classList.add('tight');
    if(full()){
-    if(last){old.tBodies[0].append(last);table.remove()}
-    prev.append(totals)
+    page.classList.remove('tight');
+    foot.classList.add('stacked');
+    if(full()&&first)page.classList.add('tight')
    }
   }
-  while(full()){
-   let rest=copy(foot),moved=false;
-   [...foot.querySelectorAll('.body')].forEach((el,i)=>{
-    const tail=rest.querySelectorAll('.body')[i],chars=Array.from(el.textContent);
-    let n=Math.min(chars.length,550);while(n>0){el.textContent=chars.slice(0,n).join('');if(el.offsetHeight<750)break;n=Math.floor(n*.8)}
-    tail.textContent=chars.slice(n).join('');if(!tail.textContent)tail.parentNode.style.display='none';if(n)moved=true
-   })
-   if(!moved)break;next();foot=rest;page.append(foot)
+  if(full()){
+   page.classList.remove('tight');
+   foot.remove();
+   let group;
+   for(const col of [...foot.children]){
+    if(col.style.display==='none')continue;
+    let rest=col.querySelector('.body').textContent;
+    while(rest){
+     if(!group){
+      group=foot.cloneNode(false);group.classList.add('flow');page.append(group)
+     }
+     const part=copy(col),body=part.querySelector('.body');
+     group.append(part);body.textContent=rest;
+     if(!full())break;
+     // Measure at real column width, preferring paragraph and word boundaries.
+     const chars=Array.from(rest);
+     let lo=0,hi=chars.length;
+     while(hi-lo>1){
+      const mid=Math.floor((hi+lo)/2);
+      body.textContent=chars.slice(0,mid).join('');
+      if(full())hi=mid;else lo=mid
+     }
+     let chunk=chars.slice(0,lo).join('');
+     const para=chunk.lastIndexOf('\n');
+     if(para>chunk.length*.35)chunk=chunk.slice(0,para+1);
+     else if(chunk.lastIndexOf(' ')>chunk.length*.75)chunk=chunk.slice(0,chunk.lastIndexOf(' ')+1);
+     body.textContent=chunk.trimEnd();
+     // An isolated first line followed by many blank lines can never grow
+     // to two visible lines. Always consume text on a fresh continuation.
+     const fresh=page.firstElementChild?.classList.contains('cont')&&page.children.length===2&&group.children.length===1;
+     if(fresh&&!chunk.trim())throw Error('Couldn’t fit this text on a page.');
+     if(!fresh&&(!chunk.trim()||body.offsetHeight<28)){
+      part.remove();if(!group.children.length)group.remove();
+     }else rest=rest.slice(chunk.length).trimStart();
+     next();group=null
+    }
+   }
   }
  }
  if(arrival&&!isMobile())arrival.cancel();
@@ -750,7 +790,7 @@ function newDoc(){
  if(creating)return;
  creating=true;
  let d=structuredClone(defaults);d.values.invNo=number();d.values.currency=ccy;d.values.issueDate=localDay(new Date());
- for(const k of ['fromName','fromEmail','fromAddr','fromPhone','payment','terms'])d.values[k]=$(k).value;
+ for(const k of ['fromName','fromEmail','fromAddr','fromPhone','payment','notes','terms'])d.values[k]=$(k).value;
  const old=$('frame').querySelector('.sheet')?.cloneNode(true);
  show(d,crypto.randomUUID(),true);
  prepareArrival(old);
@@ -1307,6 +1347,7 @@ function boot(){
           fromEmail: $("fromEmail").value,
           fromPhone: $("fromPhone").value,
           payment: $("payment").value,
+          notes: $("notes").value,
           terms: $("terms").value
         }));
       }catch(e){/* storage unavailable (private mode etc) — silently skip */}
@@ -1321,10 +1362,11 @@ function boot(){
       if(d.fromEmail) $("fromEmail").value = d.fromEmail;
       if(d.fromPhone) $("fromPhone").value = d.fromPhone;
       if(d.payment) $("payment").value = d.payment;
+      if(d.notes) $("notes").value = d.notes;
       if(d.terms) $("terms").value = d.terms;
     }catch(e){}
   }
-  ["fromName","fromAddr","fromEmail","fromPhone","payment"].forEach(id=>
+  ["fromName","fromAddr","fromEmail","fromPhone","payment","notes"].forEach(id=>
     $(id).addEventListener("input", saveMe));
   $("terms").addEventListener("change", saveMe);
 
