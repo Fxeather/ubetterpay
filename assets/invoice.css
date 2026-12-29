@@ -386,8 +386,8 @@ html,body,.page-scale{height:auto!important;overflow:visible!important}
 @media(max-width:880px){.bar select{max-width:72%}.lineEdit input{font-size:16px}}
 #library,#options{display:none}
 @media screen{
- body{overflow:hidden;--shelf:min(288px,46dvh);background:#e3e3df}
- #library{display:block;position:fixed;inset:0 0 auto;height:var(--shelf);background:#e3e3df;padding:16px 0}
+ body{overflow:hidden;--shelf:min(288px,46dvh);background:radial-gradient(circle,#24241e17 .7px,transparent .95px) 0 0/12px 12px,#dfdfda}
+ #library{display:block;position:fixed;inset:0 0 auto;height:var(--shelf);padding:16px 0}
  #library header{display:flex;justify-content:flex-end;align-items:center;gap:16px;padding:0 32px 12px;font-size:15px}
  #library header button,#options button{border:none;font:inherit;font-size:12px;cursor:pointer;color:inherit;background:none}
  #library header button:first-of-type{background:#191919;color:white;border-radius:20px;padding:7px 15px}
@@ -412,8 +412,8 @@ html,body,.page-scale{height:auto!important;overflow:visible!important}
  #options button{display:block;text-align:left;padding:10px 12px;width:100%;border-radius:8px}
  #options button:hover{background:#f4f4f2}
  #options button:last-child{color:#a43826}
- .app{position:relative;background:var(--appbg);transition:transform var(--open) var(--ease);height:100vh;overflow:hidden}
- .managing .app{transform:translateY(var(--shelf));clip-path:inset(0 round 16px 16px 0 0)}
+ .app{position:relative;background:var(--appbg);transition:transform var(--open) var(--ease),border-radius var(--open) var(--ease);height:100vh;overflow:hidden}
+ .managing .app{transform:translateY(var(--shelf));border-radius:16px 16px 0 0}
  .summary:first-child,.lineEdit+.summary{border-top-color:transparent}
  .summary small:empty{display:none}
  .lineEdit.cost{grid-template-columns:minmax(0,1.9fr) minmax(0,1fr)}
@@ -671,7 +671,7 @@ html,body,.page-scale{height:auto!important;overflow:visible!important}
 }
 /* ---------- v21 ---------- */
 @media screen{
- #library header small{margin:0 auto 0 -4px;font-size:12px;line-height:1;color:#777;translate:0 1px}
+ #library header small{margin:0 auto 0 -4px;font-size:12px;line-height:1;color:#898984;translate:0 1px}
  .bar:has(+.tools #status:empty){margin-bottom:20px}
  .tools:has(#status:empty){display:none}
 }
@@ -707,7 +707,6 @@ button.x:hover .plus::before,.rowhead:hover .plus::before{background:var(--ink)}
 #manage{min-height:36px;flex:none;gap:7px}
 #manage svg{transition:transform var(--open) var(--ease)}
 #manage[aria-expanded=true] svg{transform:rotate(180deg)}
-#library{background:linear-gradient(#dfdfda 0 48px,transparent 92px),radial-gradient(circle,#24241e17 .7px,transparent .95px) 0 0/12px 12px,#dfdfda}
 #library header button:first-of-type{min-height:32px}
 .page-foot.stacked{flex-direction:column;gap:16px}
 .page-foot.stacked .foot-col{flex:none}
